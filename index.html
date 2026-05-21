@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="PayFile"/>
+<meta name="theme-color" content="#111111"/>
+<title>PayFile</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon.png"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<!-- SheetJS for Excel export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--black:#111111;--white:#ffffff;--grey1:#f8f8f8;--grey2:#eeeeee;--grey3:#d0d0d0;--grey4:#aaaaaa;--grey5:#666666;--grey6:#333333;--red:#cc0000}
+html,body{height:100%;background:var(--white);color:var(--black);font-family:'IBM Plex Mono',monospace;overflow-x:hidden}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:var(--grey1)}::-webkit-scrollbar-thumb{background:var(--grey3);border-radius:2px}
+
+/* ── Layout ── */
+#app{display:flex;flex-direction:column;min-height:100vh;max-width:680px;margin:0 auto}
+header{border-bottom:1px solid var(--grey2);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;background:var(--white);position:sticky;top:0;z-index:100}
+.logo{font-family:'Syne',sans-serif;font-size:18px;color:var(--black);letter-spacing:0.06em}
+.logo-sub{font-size:8px;color:var(--grey4);letter-spacing:0.22em;text-transform:uppercase;margin-top:1px}
+.header-right{text-align:right}
+.header-total-lbl{font-size:8px;color:var(--grey4);letter-spacing:0.18em;text-transform:uppercase}
+.header-total{font-family:'Syne',sans-serif;font-size:15px;color:var(--black);font-weight:700}
+.header-sub{font-size:8px;color:var(--grey4)}
+
+/* ── Tabs ── */
+nav{border-bottom:1px solid var(--grey2);display:flex;background:var(--white);position:sticky;top:60px;z-index:99;overflow-x:auto}
+nav button{flex:1;background:none;border:none;border-bottom:2px solid transparent;padding:11px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--grey4);cursor:pointer;white-space:nowrap;min-width:70px;transition:all .2s}
+nav button.on{color:var(--black);border-bottom-color:var(--black)}
+
+/* ── Main content ── */
+main{flex:1;padding:18px 14px 100px}
+
+/* ── Form elements ── */
+textarea,input[type=text],input[type=date],input[type=number]{
+  background:var(--grey1);border:1px solid var(--grey3);color:var(--black);
+  font-family:'IBM Plex Mono',monospace;font-size:12px;border-radius:3px;
+  outline:none;width:100%;transition:border-color .15s;
+}
+textarea{padding:12px;line-height:1.7;resize:vertical}
+input[type=text],input[type=date],input[type=number]{padding:9px 11px}
+textarea:focus,input:focus{border-color:var(--black)}
+select{background:var(--grey1);border:1px solid var(--grey3);color:var(--black);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:8px 11px;border-radius:3px;outline:none;cursor:pointer;width:100%}
+
+/* ── Labels ── */
+.lbl{font-size:8px;color:var(--grey4);letter-spacing:0.14em;text-transform:uppercase;margin-bottom:5px;display:block}
+
+/* ── Buttons ── */
+.btn-primary{background:var(--black);color:var(--white);border:none;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;padding:12px 20px;border-radius:3px;width:100%;transition:background .15s}
+.btn-primary:hover{background:var(--grey6)}.btn-primary:disabled{background:var(--grey3);color:var(--grey4);cursor:default}
+.btn-ghost{background:none;border:1px solid var(--grey3);cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;padding:8px 14px;color:var(--grey5);border-radius:3px;transition:all .15s}
+.btn-ghost:hover{border-color:var(--black);color:var(--black)}
+.btn-icon{background:var(--black);color:var(--white);border:1px solid var(--black);cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;padding:8px 14px;border-radius:3px;display:inline-flex;align-items:center;gap:6px;transition:all .15s;white-space:nowrap}
+.btn-icon:hover{background:var(--grey6)}.btn-icon:disabled{background:var(--grey2);color:var(--grey4);border-color:var(--grey2);cursor:default}
+.btn-sheets{background:var(--white);color:var(--black);border:1px solid var(--grey3);cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;padding:8px 14px;border-radius:3px;display:inline-flex;align-items:center;gap:6px;transition:all .15s;white-space:nowrap}
+.btn-sheets:hover{border-color:var(--black);color:var(--black)}.btn-sheets:disabled{background:var(--grey2);color:var(--grey4);border-color:var(--grey2);cursor:default}
+.export-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn-edit{background:none;border:1px solid var(--grey2);cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;padding:4px 9px;color:var(--grey5);border-radius:3px;transition:all .15s}
+.btn-edit:hover{border-color:var(--black);color:var(--black);background:var(--grey1)}
+.btn-del{background:none;border:none;cursor:pointer;color:var(--grey3);font-size:18px;padding:2px 6px;line-height:1;transition:color .15s}
+.btn-del:hover{color:var(--red)}
+.btn-clr{background:none;border:none;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--grey4);letter-spacing:0.1em;text-transform:uppercase;padding:4px 8px;border-radius:3px;transition:color .15s}
+.btn-clr:hover{color:var(--black)}
+
+/* ── Pill file selectors ── */
+.pills{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:4px}
+.pill{padding:5px 13px;border-radius:3px;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;border:1px solid var(--grey3);background:var(--white);color:var(--grey5);transition:all .15s;font-family:'IBM Plex Mono',monospace}
+.pill:hover{border-color:var(--black);color:var(--black)}
+.pill.on{background:var(--black);color:var(--white);border-color:var(--black);font-weight:600}
+
+/* ── Cards ── */
+.card{background:var(--white);border:1px solid var(--grey2);border-radius:4px;padding:14px 15px;margin-bottom:8px;transition:border-color .15s}
+.card:hover{border-color:var(--grey3)}
+.card-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.card-field .val{font-size:12px;color:var(--black)}
+.card-field .val.hi{font-weight:600}
+.card-field .val.dim{color:var(--grey5)}
+.card-footer{margin-top:10px;padding-top:8px;border-top:1px solid var(--grey2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card-actions{display:flex;gap:6px;align-items:flex-start;margin-left:8px;flex-shrink:0}
+
+/* ── Preview cards ── */
+.prev-card{background:var(--grey1);border:1px solid var(--grey3);border-radius:4px;padding:13px 14px;margin-bottom:7px;cursor:pointer;transition:all .15s}
+.prev-card.on{border-color:var(--black);background:var(--white)}
+.prev-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 14px;margin-top:8px}
+
+/* ── Checkbox ── */
+.chk{width:16px;height:16px;border:1.5px solid var(--grey3);border-radius:2px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;vertical-align:middle}
+.chk.on{background:var(--black);border-color:var(--black)}
+
+/* ── Badges ── */
+.badge{display:inline-block;padding:2px 8px;border-radius:2px;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace}
+.badge-file{background:var(--grey1);border:1px solid var(--grey2);color:var(--grey5)}
+.badge-purp{background:var(--black);color:var(--white)}
+.badge-filter{background:var(--black);color:var(--white);font-size:9px;padding:2px 8px;border-radius:2px;letter-spacing:0.08em}
+.badge-edited{background:var(--grey1);border:1px solid var(--grey2);color:var(--grey4);font-size:9px;padding:2px 8px;border-radius:2px}
+
+/* ── Filter bar ── */
+.filter-bar{background:var(--grey1);border:1px solid var(--grey2);border-radius:4px;padding:10px 12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.filter-lbl{font-size:8px;color:var(--grey4);letter-spacing:0.14em;text-transform:uppercase;white-space:nowrap}
+
+/* ── Stat boxes ── */
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat-box{background:var(--grey1);border:1px solid var(--grey2);border-radius:4px;padding:10px 12px}
+.stat-box .lbl{margin-bottom:3px}
+.stat-box .val{font-size:13px;color:var(--black);font-weight:600}
+.stat-box .val.dim{font-weight:400;color:var(--grey5)}
+
+/* ── Summary ── */
+.summary-block{background:var(--grey1);border:1px solid var(--grey2);border-radius:4px;padding:12px 14px;margin-bottom:14px}
+.smrow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--grey2)}
+.smrow:last-child{border-bottom:none}
+.smrow-name{font-size:12px;color:var(--black);font-weight:500}
+.smrow-sub{font-size:9px;color:var(--grey4);margin-top:2px}
+.smrow-amt{font-size:13px;color:var(--black);font-weight:600;text-align:right}
+.smrow-pct{font-size:9px;color:var(--grey4);text-align:right}
+.bar-wrap{height:4px;background:var(--grey2);border-radius:2px;overflow:hidden;margin-bottom:10px}
+.bar-fill{height:100%;background:var(--black);border-radius:2px;transition:width .5s ease}
+.bar-lbl{display:flex;justify-content:space-between;font-size:8px;color:var(--grey4);margin-bottom:3px;text-transform:uppercase;letter-spacing:0.1em}
+
+/* ── Edit form ── */
+.edit-card{background:var(--white);border:1.5px solid var(--black);border-radius:4px;padding:14px 15px;margin-bottom:8px}
+.edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}
+.edit-field label{display:block;font-size:8px;color:var(--grey4);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px}
+.edit-full{grid-column:1 / -1}
+.edit-preview{background:var(--grey1);border:1px solid var(--grey2);border-radius:3px;padding:8px 10px;font-size:11px;color:var(--grey5);display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.edit-preview strong{color:var(--black)}
+.edit-actions{display:flex;gap:8px}
+.btn-save{background:var(--black);color:var(--white);border:none;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;padding:10px 18px;border-radius:3px;transition:background .15s}
+.btn-save:hover{background:var(--grey6)}
+.btn-cancel{background:none;border:1px solid var(--grey3);cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;padding:10px 14px;color:var(--grey5);border-radius:3px;transition:all .15s}
+.btn-cancel:hover{border-color:var(--black);color:var(--black)}
+
+/* ── Export info box ── */
+.info-box{background:var(--grey1);border:1px solid var(--grey2);border-radius:3px;padding:12px 14px;font-size:10px;color:var(--grey5);line-height:1.9;margin-top:20px}
+.info-box strong{color:var(--grey6)}
+.info-box .info-title{font-size:9px;color:var(--black);font-weight:600;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:3px;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;z-index:9999;display:none;white-space:nowrap}
+#toast.success{background:var(--black);color:var(--white)}
+#toast.error{background:var(--white);border:1px solid var(--red);color:var(--red)}
+#toast.show{display:block;animation:toastUp .25s ease}
+@keyframes toastUp{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* ── Empty state ── */
+.empty{text-align:center;color:var(--grey3);padding:60px 20px;font-size:12px}
+
+/* ── Section gap ── */
+.section{margin-bottom:18px}
+
+/* ── Row flex util ── */
+.row{display:flex;gap:8px;align-items:center}
+.row-between{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="logo">PAYFILE</div>
+      <div class="logo-sub">M-PESA Tracker</div>
+    </div>
+    <div class="header-right">
+      <div class="header-total-lbl">Total Sent</div>
+      <div class="header-total" id="hdr-total">Ksh 0.00</div>
+      <div class="header-sub" id="hdr-sub">0 txns</div>
+    </div>
+  </header>
+
+  <nav>
+    <button class="on" onclick="switchTab('add')" id="tab-add">+ Add</button>
+    <button onclick="switchTab('log')" id="tab-log">Log (0)</button>
+    <button onclick="switchTab('summary')" id="tab-summary">Summary</button>
+  </nav>
+
+  <main>
+    <!-- ══ ADD TAB ══ -->
+    <div id="pane-add">
+      <div class="section">
+        <label class="lbl">Paste Confirmation Message(s)</label>
+        <textarea id="paste-input" rows="7" placeholder="Paste one or multiple M-PESA messages — all at once is fine.&#10;&#10;Each starting with a confirmation code is detected separately.&#10;&#10;Example:&#10;UI4JUWJ Confirmed. Ksh5,200.00 sent to PNO RIMI 0717468 on 17/5/26 at 5:49 PM. Transaction cost, Ksh78.00. (painting)&#10;&#10;Tip: Add (purpose) in the message to tag what it's for."></textarea>
+        <div class="row" style="margin-top:8px;gap:10px">
+          <button class="btn-ghost" onclick="doParse()">⚡ Parse Messages</button>
+          <span id="parse-count" style="font-size:10px;color:var(--black);font-weight:600;display:none"></span>
+        </div>
+      </div>
+
+      <div id="preview-section" style="display:none" class="section">
+        <div class="row-between" style="margin-bottom:8px">
+          <span class="lbl" style="margin:0" id="preview-lbl">0 selected</span>
+          <button class="btn-ghost" style="font-size:9px;padding:4px 9px" onclick="toggleAll()">Select All</button>
+        </div>
+        <div id="preview-cards"></div>
+      </div>
+
+      <div class="section">
+        <label class="lbl">Assign to File</label>
+        <div class="pills" id="file-pills"></div>
+        <div style="margin-top:6px">
+          <button class="btn-ghost" style="font-size:9px" onclick="toggleNewFile()">+ New File</button>
+        </div>
+        <div id="new-file-row" style="display:none;margin-top:10px">
+          <div class="row">
+            <input type="text" id="new-file-input" placeholder="File name…" style="max-width:160px" onkeydown="if(event.key==='Enter')createFile()"/>
+            <button class="btn-ghost" onclick="createFile()">Create</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="add-btn" disabled onclick="doAdd()">Add to file</button>
+    </div>
+
+    <!-- ══ LOG TAB ══ -->
+    <div id="pane-log" style="display:none">
+      <div class="filter-bar">
+        <div class="filter-row">
+          <span class="filter-lbl">File</span>
+          <select id="log-filter-file" onchange="renderLog()" style="flex:1;width:auto"></select>
+        </div>
+        <div class="filter-row">
+          <span class="filter-lbl">From</span>
+          <input type="date" id="log-date-from" onchange="renderLog()" style="flex:1;width:auto"/>
+          <span class="filter-lbl">To</span>
+          <input type="date" id="log-date-to" onchange="renderLog()" style="flex:1;width:auto"/>
+          <button class="btn-clr" onclick="clearFilters()">✕</button>
+        </div>
+      </div>
+      <div class="stats-row" id="log-stats"></div>
+      <div style="margin-bottom:10px">
+        <span id="log-count" style="font-size:9px;color:var(--grey4);letter-spacing:0.12em;text-transform:uppercase;display:block;margin-bottom:8px"></span>
+        <div class="export-row">
+          <button class="btn-icon" onclick="doExport('xlsx')" id="log-export-btn">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            Excel .xlsx
+          </button>
+          <button class="btn-sheets" onclick="doExport('csv')" id="log-sheets-btn">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            Google Sheets .csv
+          </button>
+        </div>
+      </div>
+      <div id="log-cards"></div>
+    </div>
+
+    <!-- ══ SUMMARY TAB ══ -->
+    <div id="pane-summary" style="display:none">
+      <div class="filter-bar">
+        <div class="filter-row">
+          <span class="filter-lbl">File</span>
+          <select id="sum-filter-file" onchange="renderSummary()" style="flex:1;width:auto"></select>
+        </div>
+        <div class="filter-row">
+          <span class="filter-lbl">From</span>
+          <input type="date" id="sum-date-from" onchange="renderSummary()" style="flex:1;width:auto"/>
+          <span class="filter-lbl">To</span>
+          <input type="date" id="sum-date-to" onchange="renderSummary()" style="flex:1;width:auto"/>
+          <button class="btn-clr" onclick="clearSumFilters()">✕</button>
+        </div>
+      </div>
+      <div style="margin-bottom:14px">
+        <span style="font-size:9px;color:var(--grey4);letter-spacing:0.14em;text-transform:uppercase;display:block;margin-bottom:8px">Breakdown by file</span>
+        <div class="export-row">
+          <button class="btn-icon" onclick="doExport('xlsx')">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            Excel .xlsx
+          </button>
+          <button class="btn-sheets" onclick="doExport('csv')">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            Google Sheets .csv
+          </button>
+        </div>
+      </div>
+      <div id="summary-content"></div>
+    </div>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══ State ══
+let files = JSON.parse(localStorage.getItem('pf_files') || '["Estate","Trust"]');
+let entries = JSON.parse(localStorage.getItem('pf_entries') || '[]');
+let previews = [];
+let editingId = null;
+let selectedFile = files[0];
+
+function save() {
+  localStorage.setItem('pf_files', JSON.stringify(files));
+  localStorage.setItem('pf_entries', JSON.stringify(entries));
+}
+
+// ══ Helpers ══
+const fmt = n => n != null ? 'Ksh ' + Number(n).toLocaleString('en-KE', {minimumFractionDigits:2}) : '—';
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function parseDateStr(str) {
+  if (!str) return null;
+  const p = str.split('/');
+  if (p.length !== 3) return null;
+  let [d,m,y] = p.map(Number);
+  if (y < 100) y += 2000;
+  return new Date(y, m-1, d);
+}
+
+function parseMsg(text) {
+  const raw = text.trim();
+  const codeM = raw.match(/^([A-Z0-9]{6,12})\b/);
+  const confirmationCode = codeM ? codeM[1] : null;
+  const amtM = raw.match(/Ksh([\d,]+\.?\d*)\s+sent/i);
+  const amount = amtM ? parseFloat(amtM[1].replace(/,/g,'')) : null;
+  const recM = raw.match(/sent to\s+(.+?)\s+on\s+\d/i);
+  const recipient = recM ? recM[1].trim() : null;
+  const dateM = raw.match(/on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s+at\s+([\d:]+\s*[APM]{2})/i);
+  const date = dateM ? dateM[1] : null;
+  const time = dateM ? dateM[2].trim() : null;
+  const costM = raw.match(/Transaction cost[,\s]+Ksh([\d,]+\.?\d*)/i);
+  const transactionCost = costM ? parseFloat(costM[1].replace(/,/g,'')) : null;
+  const purpM = raw.match(/\(([^)]+)\)/);
+  const purpose = purpM ? purpM[1].trim() : null;
+  return {confirmationCode, amount, recipient, date, time, transactionCost, purpose, raw};
+}
+
+function splitMsgs(text) {
+  const parts = text.split(/(?=\b[A-Z0-9]{6,12}\s+Confirmed)/g).map(s=>s.trim()).filter(s=>s.length>10);
+  return parts.length > 1 ? parts : [text.trim()];
+}
+
+function applyFilters(list, fileF, fromF, toF) {
+  let out = list;
+  if (fileF && fileF !== 'All') out = out.filter(e=>e.file===fileF);
+  if (fromF) out = out.filter(e=>{ const d=parseDateStr(e.date); return d && d >= new Date(fromF); });
+  if (toF)   out = out.filter(e=>{ const d=parseDateStr(e.date); return d && d <= new Date(toF+'T23:59:59'); });
+  return out;
+}
+
+// ══ Toast ══
+let toastTimer;
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = type+' show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ el.className=''; }, 3000);
+}
+
+// ══ Tab switching ══
+function switchTab(name) {
+  ['add','log','summary'].forEach(t=>{
+    document.getElementById('pane-'+t).style.display = t===name?'block':'none';
+    document.getElementById('tab-'+t).classList.toggle('on', t===name);
+  });
+  if (name==='log') renderLog();
+  if (name==='summary') renderSummary();
+}
+
+// ══ File pills ══
+function renderPills() {
+  const c = document.getElementById('file-pills');
+  c.innerHTML = files.map(f=>`<button class="pill${f===selectedFile?' on':''}" onclick="selectFile('${esc(f)}')">${esc(f)}</button>`).join('');
+  // update filter selects
+  ['log-filter-file','sum-filter-file'].forEach(id=>{
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="All">All files</option>' + files.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('');
+    sel.value = cur;
+  });
+}
+function selectFile(f) { selectedFile = f; renderPills(); }
+function toggleNewFile() {
+  const r = document.getElementById('new-file-row');
+  r.style.display = r.style.display==='none' ? 'block' : 'none';
+  if (r.style.display==='block') document.getElementById('new-file-input').focus();
+}
+function createFile() {
+  const name = document.getElementById('new-file-input').value.trim();
+  if (!name || files.includes(name)) return;
+  files.push(name); selectedFile=name; save(); renderPills();
+  document.getElementById('new-file-input').value='';
+  document.getElementById('new-file-row').style.display='none';
+  toast(`"${name}" created`);
+}
+
+// ══ Parse & Preview ══
+function doParse() {
+  const text = document.getElementById('paste-input').value;
+  if (!text.trim()) return;
+  const msgs = splitMsgs(text);
+  previews = msgs.map(m=>({...parseMsg(m), _sel:true}));
+  renderPreview();
+  document.getElementById('preview-section').style.display='block';
+}
+
+function renderPreview() {
+  const c = document.getElementById('preview-cards');
+  const cnt = previews.filter(p=>p._sel).length;
+  document.getElementById('preview-lbl').textContent = `${cnt} of ${previews.length} selected`;
+  document.getElementById('parse-count').style.display='inline';
+  document.getElementById('parse-count').textContent = `✓ ${previews.length} message${previews.length!==1?'s':''} detected`;
+  updateAddBtn();
+  c.innerHTML = previews.map((p,i)=>`
+    <div class="prev-card${p._sel?' on':''}" onclick="togglePreview(${i})">
+      <div class="row" style="gap:10px;margin-bottom:6px">
+        <span class="chk${p._sel?' on':''}">
+          ${p._sel?'<svg width="9" height="9" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+        </span>
+        <span style="font-size:12px;font-weight:600;letter-spacing:0.05em">${esc(p.confirmationCode)||'<span style="color:var(--grey4)">—</span>'}</span>
+      </div>
+      <div class="prev-grid">
+        <div><span class="lbl">Date</span><span style="font-size:11px">${esc(p.date)||'—'}</span></div>
+        <div><span class="lbl">Time</span><span style="font-size:11px">${esc(p.time)||'—'}</span></div>
+        <div><span class="lbl">Amount</span><span style="font-size:11px;font-weight:600">${fmt(p.amount)}</span></div>
+        <div style="grid-column:1/-1"><span class="lbl">Recipient</span><span style="font-size:11px">${esc(p.recipient)||'—'}</span></div>
+        <div><span class="lbl">Txn Cost</span><span style="font-size:11px;color:var(--grey5)">${fmt(p.transactionCost)}</span></div>
+        ${p.purpose?`<div><span class="lbl">Purpose</span><span class="badge badge-purp">${esc(p.purpose)}</span></div>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function togglePreview(i) {
+  previews[i]._sel = !previews[i]._sel;
+  renderPreview();
+}
+function toggleAll() {
+  const allSel = previews.every(p=>p._sel);
+  previews.forEach(p=>p._sel=!allSel);
+  renderPreview();
+}
+function updateAddBtn() {
+  const cnt = previews.filter(p=>p._sel).length;
+  const btn = document.getElementById('add-btn');
+  btn.disabled = cnt===0;
+  btn.textContent = cnt ? `Add ${cnt} Transaction${cnt!==1?'s':''} to "${selectedFile}"` : 'Add to file';
+}
+
+function doAdd() {
+  const toAdd = previews.filter(p=>p._sel).map(p=>({
+    ...p, id: Date.now()+Math.random(), file:selectedFile, addedAt:new Date().toLocaleString(), _sel:undefined
+  }));
+  entries = [...toAdd, ...entries];
+  save(); updateHeader();
+  document.getElementById('paste-input').value='';
+  document.getElementById('preview-section').style.display='none';
+  document.getElementById('parse-count').style.display='none';
+  previews=[];
+  updateAddBtn();
+  document.getElementById('tab-log').textContent=`Log (${entries.length})`;
+  toast(`Added ${toAdd.length} transaction${toAdd.length!==1?'s':''} to "${selectedFile}"`);
+}
+
+// ══ Header ══
+function updateHeader() {
+  const total = entries.reduce((s,e)=>s+(e.amount||0),0);
+  const cost  = entries.reduce((s,e)=>s+(e.transactionCost||0),0);
+  document.getElementById('hdr-total').textContent = fmt(total);
+  document.getElementById('hdr-sub').textContent = `${entries.length} txns · Ksh ${cost.toLocaleString()} fees`;
+  document.getElementById('tab-log').textContent = `Log (${entries.length})`;
+}
+
+// ══ Log tab ══
+function clearFilters() {
+  document.getElementById('log-filter-file').value='All';
+  document.getElementById('log-date-from').value='';
+  document.getElementById('log-date-to').value='';
+  renderLog();
+}
+function clearSumFilters() {
+  document.getElementById('sum-filter-file').value='All';
+  document.getElementById('sum-date-from').value='';
+  document.getElementById('sum-date-to').value='';
+  renderSummary();
+}
+
+function getLogFilters() {
+  return {
+    fileF: document.getElementById('log-filter-file').value,
+    fromF: document.getElementById('log-date-from').value,
+    toF:   document.getElementById('log-date-to').value,
+  };
+}
+function getSumFilters() {
+  return {
+    fileF: document.getElementById('sum-filter-file').value,
+    fromF: document.getElementById('sum-date-from').value,
+    toF:   document.getElementById('sum-date-to').value,
+  };
+}
+
+function renderLog() {
+  const {fileF,fromF,toF} = getLogFilters();
+  const filtered = applyFilters(entries, fileF, fromF, toF);
+  const amt  = filtered.reduce((s,e)=>s+(e.amount||0),0);
+  const cost = filtered.reduce((s,e)=>s+(e.transactionCost||0),0);
+  const hasF = fileF!=='All'||fromF||toF;
+
+  document.getElementById('log-count').textContent = `${filtered.length} record${filtered.length!==1?'s':''}${hasF?' (filtered)':''}`;
+  document.getElementById('log-export-btn').textContent = hasF ? '⬇ Export filtered' : '⬇ Export .xlsx';
+
+  document.getElementById('log-stats').innerHTML = `
+    <div class="stat-box"><span class="lbl">Amount Sent</span><div class="val">${fmt(amt)}</div></div>
+    <div class="stat-box"><span class="lbl">Fees</span><div class="val dim">${fmt(cost)}</div></div>
+    <div class="stat-box"><span class="lbl">Combined Total</span><div class="val">${fmt(amt+cost)}</div></div>
+    <div class="stat-box"><span class="lbl">Transactions</span><div class="val">${filtered.length}</div></div>
+  `;
+
+  const c = document.getElementById('log-cards');
+  if (filtered.length===0) {
+    c.innerHTML = `<div class="empty">${hasF?'No transactions match the current filters.':'No transactions yet.'}</div>`;
+    return;
+  }
+
+  c.innerHTML = filtered.map(e=> editingId===e.id ? renderEditForm(e) : `
+    <div class="card" id="card-${e.id}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div class="card-grid" style="flex:1">
+          <div class="card-field"><span class="lbl">Code</span><div class="val hi" style="letter-spacing:0.05em;font-size:13px">${esc(e.confirmationCode)||'—'}</div></div>
+          <div class="card-field"><span class="lbl">Date & Time</span><div class="val">${esc(e.date)||'—'} ${esc(e.time)||''}</div></div>
+          <div class="card-field" style="grid-column:1/-1"><span class="lbl">Recipient</span><div class="val">${esc(e.recipient)||'—'}</div></div>
+          <div class="card-field"><span class="lbl">Amount Sent</span><div class="val hi">${fmt(e.amount)}</div></div>
+          <div class="card-field"><span class="lbl">Txn Cost</span><div class="val dim">${fmt(e.transactionCost)}</div></div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-edit" onclick="startEdit('${e.id}')">Edit</button>
+          <button class="btn-del" onclick="deleteEntry('${e.id}')">×</button>
+        </div>
+      </div>
+      <div class="card-footer">
+        <span class="badge badge-file">${esc(e.file)}</span>
+        ${e.purpose?`<span class="badge badge-purp">${esc(e.purpose)}</span>`:''}
+        ${e.editedAt?`<span class="badge-edited">edited</span>`:''}
+        <span style="font-size:9px;color:var(--grey3);margin-left:auto">Logged ${esc(e.addedAt)}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderEditForm(e) {
+  return `<div class="edit-card">
+    <div style="font-size:9px;color:var(--grey4);letter-spacing:0.14em;text-transform:uppercase;margin-bottom:12px;font-weight:600">Editing Record</div>
+    <div class="edit-grid">
+      <div class="edit-field">
+        <label>Confirmation Code</label>
+        <input type="text" id="ef-code" value="${esc(e.confirmationCode||'')}"/>
+      </div>
+      <div class="edit-field">
+        <label>Date (d/m/yy)</label>
+        <input type="text" id="ef-date" value="${esc(e.date||'')}" placeholder="17/5/26"/>
+      </div>
+      <div class="edit-field">
+        <label>Time</label>
+        <input type="text" id="ef-time" value="${esc(e.time||'')}" placeholder="5:49 PM"/>
+      </div>
+      <div class="edit-field">
+        <label>File</label>
+        <select id="ef-file">${files.map(f=>`<option value="${esc(f)}"${f===e.file?' selected':''}>${esc(f)}</option>`).join('')}</select>
+      </div>
+      <div class="edit-field edit-full">
+        <label>Recipient</label>
+        <input type="text" id="ef-recipient" value="${esc(e.recipient||'')}"/>
+      </div>
+      <div class="edit-field">
+        <label>Amount Sent (Ksh)</label>
+        <input type="number" id="ef-amount" value="${e.amount!=null?e.amount:''}"/>
+      </div>
+      <div class="edit-field">
+        <label>Transaction Cost (Ksh)</label>
+        <input type="number" id="ef-cost" value="${e.transactionCost!=null?e.transactionCost:''}"/>
+      </div>
+      <div class="edit-field">
+        <label>Purpose</label>
+        <input type="text" id="ef-purpose" value="${esc(e.purpose||'')}" placeholder="e.g. painting"/>
+      </div>
+    </div>
+    <div class="edit-actions">
+      <button class="btn-save" onclick="saveEdit('${e.id}')">Save Changes</button>
+      <button class="btn-cancel" onclick="cancelEdit()">Cancel</button>
+    </div>
+  </div>`;
+}
+
+function startEdit(id) { editingId = id; renderLog(); }
+function cancelEdit()  { editingId = null; renderLog(); }
+
+function saveEdit(id) {
+  const idx = entries.findIndex(e=>String(e.id)===String(id));
+  if (idx===-1) return;
+  const amt  = document.getElementById('ef-amount').value;
+  const cost = document.getElementById('ef-cost').value;
+  entries[idx] = {
+    ...entries[idx],
+    confirmationCode: document.getElementById('ef-code').value.trim(),
+    date:             document.getElementById('ef-date').value.trim(),
+    time:             document.getElementById('ef-time').value.trim(),
+    recipient:        document.getElementById('ef-recipient').value.trim(),
+    amount:           amt!=='' ? parseFloat(amt) : null,
+    transactionCost:  cost!=='' ? parseFloat(cost) : null,
+    purpose:          document.getElementById('ef-purpose').value.trim(),
+    file:             document.getElementById('ef-file').value,
+    editedAt:         new Date().toLocaleString(),
+  };
+  editingId=null; save(); updateHeader(); renderLog();
+  toast('Record updated');
+}
+
+function deleteEntry(id) {
+  entries = entries.filter(e=>String(e.id)!==String(id));
+  save(); updateHeader(); renderLog();
+  toast('Removed','error');
+}
+
+// ══ Summary ══
+function renderSummary() {
+  const {fileF,fromF,toF} = getSumFilters();
+  const filtered = applyFilters(entries, fileF, fromF, toF);
+  const filtAmt  = filtered.reduce((s,e)=>s+(e.amount||0),0);
+  const filtCost = filtered.reduce((s,e)=>s+(e.transactionCost||0),0);
+  const c = document.getElementById('summary-content');
+
+  const activeFiles = files.filter(f=>{
+    const g = applyFilters(entries.filter(e=>e.file===f), fileF, fromF, toF);
+    return g.length > 0;
+  });
+
+  if (activeFiles.length===0) {
+    c.innerHTML='<div class="empty">No data yet.</div>';
+    return;
+  }
+
+  let html = '<div class="summary-block">';
+  activeFiles.forEach(f=>{
+    const g = applyFilters(entries.filter(e=>e.file===f), fileF, fromF, toF);
+    const total = g.reduce((s,e)=>s+(e.amount||0),0);
+    const cost  = g.reduce((s,e)=>s+(e.transactionCost||0),0);
+    const pct   = filtAmt>0 ? (total/filtAmt)*100 : 0;
+    html += `<div class="smrow">
+      <div>
+        <div class="smrow-name">${esc(f)}</div>
+        <div class="smrow-sub">${g.length} txn${g.length!==1?'s':''} · ${fmt(cost)} fees · combined ${fmt(total+cost)}</div>
+      </div>
+      <div>
+        <div class="smrow-amt">${fmt(total)}</div>
+        <div class="smrow-pct">${pct.toFixed(1)}%</div>
+      </div>
+    </div>`;
+  });
+  html += `<div class="smrow" style="border-top:1px solid var(--grey3);margin-top:4px;padding-top:12px">
+    <div>
+      <div class="smrow-name" style="font-weight:700">Grand Total</div>
+      <div class="smrow-sub">Amount + Fees: ${fmt(filtAmt+filtCost)}</div>
+    </div>
+    <div>
+      <div class="smrow-amt" style="font-family:'Syne',sans-serif;font-size:15px">${fmt(filtAmt)}</div>
+      <div class="smrow-pct">${fmt(filtCost)} fees</div>
+    </div>
+  </div></div>`;
+
+  activeFiles.forEach(f=>{
+    const g = applyFilters(entries.filter(e=>e.file===f), fileF, fromF, toF);
+    const total = g.reduce((s,e)=>s+(e.amount||0),0);
+    const pct   = filtAmt>0 ? (total/filtAmt)*100 : 0;
+    html += `<div class="bar-lbl"><span>${esc(f)}</span><span>${pct.toFixed(1)}%</span></div>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>`;
+  });
+
+  html += `<div class="info-box">
+    <div class="info-title">Export options</div>
+    <div>• <strong>Excel .xlsx</strong> — multiple sheets (All Transactions, Summary, per-file tabs)</div>
+    <div>• <strong>Google Sheets .csv</strong> — download then open in Google Sheets or import via File → Import</div>
+  </div>`;
+
+  c.innerHTML = html;
+}
+
+// ══ CSV helper ══
+function toCSV(rows) {
+  return rows.map(row =>
+    row.map(cell => {
+      const s = cell == null ? '' : String(cell);
+      return s.includes(',') || s.includes('"') || s.includes('\n')
+        ? '"' + s.replace(/"/g, '""') + '"'
+        : s;
+    }).join(',')
+  ).join('\r\n');
+}
+
+function downloadText(content, filename, mime) {
+  const blob = new Blob([content], {type: mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ══ Excel & Google Sheets Export ══
+function doExport(format = 'xlsx') {
+  if (!entries.length) { toast('Nothing to export','error'); return; }
+  const fromF = document.getElementById('log-date-from')?.value || document.getElementById('sum-date-from')?.value || '';
+  const toF   = document.getElementById('log-date-to')?.value   || document.getElementById('sum-date-to')?.value   || '';
+  const rows = applyFilters(entries, 'All', fromF, toF);
+  const suffix = fromF||toF ? '_filtered' : '';
+  const dateStr = new Date().toISOString().slice(0,10);
+
+  const gA  = rows.reduce((s,e)=>s+(e.amount||0),0);
+  const gC  = rows.reduce((s,e)=>s+(e.transactionCost||0),0);
+
+  const headers = ["Confirmation Code","Date","Time","Recipient","Amount Sent (Ksh)","Transaction Cost (Ksh)","Combined Total (Ksh)","Purpose","File / Category"];
+  const dataRows = rows.map(e => {
+    const c=(e.amount||0)+(e.transactionCost||0);
+    return [e.confirmationCode||'',e.date||'',e.time||'',e.recipient||'',e.amount??'',e.transactionCost??'',c,e.purpose||'',e.file];
+  });
+  const totalRow = ['TOTAL','','','',gA,gC,gA+gC,'',''];
+
+  if (format === 'csv') {
+    // CSV: all transactions in one flat sheet (Google Sheets works best with one sheet per file)
+    // We include a blank line then the summary below it
+    const sumHeaders = ["File / Category","# Transactions","Total Sent (Ksh)","Total Fees (Ksh)","Combined Total (Ksh)","% of Grand Total"];
+    const sumData = files.map(f => {
+      const g=rows.filter(e=>e.file===f); if(!g.length)return null;
+      const t=g.reduce((s,e)=>s+(e.amount||0),0), c=g.reduce((s,e)=>s+(e.transactionCost||0),0);
+      return [f,g.length,t,c,t+c,gA>0?parseFloat(((t/gA)*100).toFixed(1)):0];
+    }).filter(Boolean);
+    sumData.push(['GRAND TOTAL',rows.length,gA,gC,gA+gC,100]);
+
+    const csv = [
+      '=== ALL TRANSACTIONS ===',
+      toCSV([headers, ...dataRows, totalRow]),
+      '',
+      '=== SUMMARY BY FILE ===',
+      toCSV([sumHeaders, ...sumData]),
+    ].join('\r\n');
+
+    downloadText(csv, `PayFile${suffix}_${dateStr}.csv`, 'text/csv;charset=utf-8;');
+    toast('CSV downloaded — open in Google Sheets!');
+    return;
+  }
+
+  // ── Excel export ──
+  const wb = XLSX.utils.book_new();
+  const allRows = [headers, ...dataRows, totalRow];
+  const ws1=XLSX.utils.aoa_to_sheet(allRows);
+  ws1['!cols']=[{wch:16},{wch:12},{wch:10},{wch:26},{wch:18},{wch:22},{wch:20},{wch:20},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws1,'All Transactions');
+
+  const sumRows=[["File / Category","# Transactions","Total Sent (Ksh)","Total Fees (Ksh)","Combined Total (Ksh)","% of Grand Total"]];
+  files.forEach(f=>{
+    const g=rows.filter(e=>e.file===f); if(!g.length)return;
+    const t=g.reduce((s,e)=>s+(e.amount||0),0), c=g.reduce((s,e)=>s+(e.transactionCost||0),0);
+    sumRows.push([f,g.length,t,c,t+c,gA>0?parseFloat(((t/gA)*100).toFixed(1)):0]);
+  });
+  sumRows.push(['GRAND TOTAL',rows.length,gA,gC,gA+gC,100]);
+  const ws2=XLSX.utils.aoa_to_sheet(sumRows);
+  ws2['!cols']=[{wch:20},{wch:16},{wch:18},{wch:18},{wch:20},{wch:18}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Summary');
+
+  files.forEach(f=>{
+    const g=rows.filter(e=>e.file===f); if(!g.length)return;
+    const sr=[["Code","Date","Time","Recipient","Amount (Ksh)","Cost (Ksh)","Combined Total (Ksh)","Purpose"]];
+    g.forEach(e=>{ const c=(e.amount||0)+(e.transactionCost||0); sr.push([e.confirmationCode||'',e.date||'',e.time||'',e.recipient||'',e.amount??'',e.transactionCost??'',c,e.purpose||'']); });
+    const fA=g.reduce((s,e)=>s+(e.amount||0),0), fC=g.reduce((s,e)=>s+(e.transactionCost||0),0);
+    sr.push(['TOTAL','','','',fA,fC,fA+fC,'']);
+    const ws=XLSX.utils.aoa_to_sheet(sr);
+    ws['!cols']=[{wch:14},{wch:12},{wch:10},{wch:26},{wch:16},{wch:14},{wch:20},{wch:20}];
+    XLSX.utils.book_append_sheet(wb,ws,f.replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31));
+  });
+  XLSX.writeFile(wb,`PayFile${suffix}_${dateStr}.xlsx`);
+  toast('Excel downloaded!');
+}
+
+// ══ Init ══
+renderPills();
+updateHeader();
+</script>
+</body>
+</html>
