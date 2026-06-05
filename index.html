@@ -185,7 +185,7 @@ select{background:var(--grey1);border:1px solid var(--grey3);color:var(--black);
     <div id="pane-add">
       <div class="section">
         <label class="lbl">Paste Confirmation Message(s)</label>
-        <textarea id="paste-input" rows="7" placeholder="Paste one or multiple M-PESA messages — all at once is fine.&#10;&#10;Each starting with a confirmation code is detected separately.&#10;&#10;Example:&#10;UI4JUWJ Confirmed. Ksh5,200.00 sent to PNO RIMI 0717468 on 17/5/26 at 5:49 PM. Transaction cost, Ksh78.00. (painting)&#10;&#10;Tip: Add (purpose) in the message to tag what it's for."></textarea>
+        <textarea id="paste-input" rows="7" placeholder="Paste one or multiple M-PESA messages — all at once is fine.&#10;&#10;Works with both message types:&#10;&#10;Sent to:&#10;UI4JUWJ Confirmed. Ksh5,200.00 sent to PNO RIMI 0717468 on 17/5/26 at 5:49 PM. Transaction cost, Ksh78.00. (painting)&#10;&#10;Paid to:&#10;UEMLT4WE22 Confirmed. Ksh1,800.00 paid to HIGHRIDGE HARDWARE STORE. on 22/5/26 at 12:16 PM. Transaction cost, Ksh0.00. (welding materials)&#10;&#10;Tip: Add (purpose) anywhere to tag what the payment is for."></textarea>
         <div class="row" style="margin-top:8px;gap:10px">
           <button class="btn-ghost" onclick="doParse()">⚡ Parse Messages</button>
           <span id="parse-count" style="font-size:10px;color:var(--black);font-weight:600;display:none"></span>
@@ -314,10 +314,12 @@ function parseMsg(text) {
   const raw = text.trim();
   const codeM = raw.match(/^([A-Z0-9]{6,12})\b/);
   const confirmationCode = codeM ? codeM[1] : null;
-  const amtM = raw.match(/Ksh([\d,]+\.?\d*)\s+sent/i);
+  // Amount — works for both "Ksh1,800.00 paid to" and "Ksh5,200.00 sent to"
+  const amtM = raw.match(/Ksh([\d,]+\.?\d*)\s+(?:sent|paid)/i);
   const amount = amtM ? parseFloat(amtM[1].replace(/,/g,'')) : null;
-  const recM = raw.match(/sent to\s+(.+?)\s+on\s+\d/i);
-  const recipient = recM ? recM[1].trim() : null;
+  // Recipient — matches "sent to X on" or "paid to X. on" or "paid to X on"
+  const recM = raw.match(/(?:sent|paid) to\s+(.+?)(?:\.\s*on|\.?\s+on)\s+\d/i);
+  const recipient = recM ? recM[1].trim().replace(/\.$/, '') : null;
   const dateM = raw.match(/on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s+at\s+([\d:]+\s*[APM]{2})/i);
   const date = dateM ? dateM[1] : null;
   const time = dateM ? dateM[2].trim() : null;
