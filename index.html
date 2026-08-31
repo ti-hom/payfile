@@ -185,7 +185,7 @@ select{background:var(--grey1);border:1px solid var(--grey3);color:var(--black);
     <div id="pane-add">
       <div class="section">
         <label class="lbl">Paste Confirmation Message(s)</label>
-        <textarea id="paste-input" rows="7" placeholder="Paste one or multiple M-PESA messages — all at once is fine.&#10;&#10;Works with both message types:&#10;&#10;Sent to:&#10;UI4JUWJ Confirmed. Ksh5,200.00 sent to PNO RIMI 0717468 on 17/5/26 at 5:49 PM. Transaction cost, Ksh78.00. (painting)&#10;&#10;Paid to:&#10;UEMLT4WE22 Confirmed. Ksh1,800.00 paid to HIGHRIDGE HARDWARE STORE. on 22/5/26 at 12:16 PM. Transaction cost, Ksh0.00. (welding materials)&#10;&#10;Tip: Add (purpose) anywhere to tag what the payment is for."></textarea>
+        <textarea id="paste-input" rows="7" placeholder="Paste one or multiple M-PESA messages — all at once is fine.&#10;&#10;All 4 formats supported:&#10;&#10;1. Ksh sent to:&#10;UI4JUWJ Confirmed. Ksh5,200.00 sent to PNO RIMI on 17/5/26 at 5:49 PM. Transaction cost, Ksh78.00. (painting)&#10;&#10;2. Ksh paid to:&#10;UEMLT4WE22 Confirmed. Ksh1,800.00 paid to HIGHRIDGE HARDWARE. on 22/5/26 at 12:16 PM. (materials)&#10;&#10;3. KES sent to (24hr):&#10;UHSOK4WB9M Confirmed. You have sent KES 24500 to 254710676759 - DANIEL NDUNGU on 28/08/26 20:24 (electrical labour)&#10;&#10;4. Transaction confirmed / bank transfer:&#10;Transaction confirmed UHQSD2SIHW. Your payment amount KES 1200 has been made to 400200 - Co-op Bank for accno 40077355 on 26/08/26 10:21. Mpesa Reference: UHQSD2SIHW (Plumbing materials)&#10;&#10;Tip: Add (purpose) anywhere in the message to tag what the payment is for."></textarea>
         <div class="row" style="margin-top:8px;gap:10px">
           <button class="btn-ghost" onclick="doParse()">⚡ Parse Messages</button>
           <span id="parse-count" style="font-size:10px;color:var(--black);font-weight:600;display:none"></span>
@@ -312,26 +312,83 @@ function parseDateStr(str) {
 
 function parseMsg(text) {
   const raw = text.trim();
-  const codeM = raw.match(/^([A-Z0-9]{6,12})\b/);
-  const confirmationCode = codeM ? codeM[1] : null;
-  // Amount — works for both "Ksh1,800.00 paid to" and "Ksh5,200.00 sent to"
-  const amtM = raw.match(/Ksh([\d,]+\.?\d*)\s+(?:sent|paid)/i);
-  const amount = amtM ? parseFloat(amtM[1].replace(/,/g,'')) : null;
-  // Recipient — matches "sent to X on" or "paid to X. on" or "paid to X on"
-  const recM = raw.match(/(?:sent|paid) to\s+(.+?)(?:\.\s*on|\.?\s+on)\s+\d/i);
-  const recipient = recM ? recM[1].trim().replace(/\.$/, '') : null;
-  const dateM = raw.match(/on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s+at\s+([\d:]+\s*[APM]{2})/i);
+
+  // ── Confirmation code ──
+  // Format 1/2: "UI4JUWJ Confirmed..."  → code at start
+  // Format 3:   "UHSOK4WB9M Confirmed. You have sent..."  → code at start
+  // Format 4:   "Transaction confirmed UHQSD2SIHW..."  or "Mpesa Reference: UHQSD2SIHW"
+  const codeM = raw.match(/^([A-Z0-9]{6,12})\b/)                          // start of message
+             || raw.match(/(?:Transaction confirmed|Reference:?)\s+([A-Z0-9]{6,12})\b/i); // mid-message
+  const confirmationCode = codeM ? (codeM[1] || codeM[2] || null) : null;
+
+  // ── Amount ──
+  // Format 1/2: "Ksh5,200.00 sent to" / "Ksh1,800.00 paid to"
+  // Format 3:   "KES 24500 to"  (after "sent")
+  // Format 4:   "payment amount KES 1200 has been made to"
+  const amtM = raw.match(/(?:Ksh|KES)\s*([\d,]+\.?\d*)\s+(?:sent|paid|has been made)/i)
+            || raw.match(/(?:sent|paid)\s+(?:KES|Ksh)\s*([\d,]+\.?\d*)/i)
+            || raw.match(/amount\s+(?:KES|Ksh)\s*([\d,]+\.?\d*)/i);
+  const amount = amtM ? parseFloat((amtM[1]||amtM[2]||'0').replace(/,/g,'')) : null;
+
+  // ── Recipient ──
+  // Format 1/2: "sent to NAME on" / "paid to STORE. on"
+  // Format 3:   "sent KES X to PHONE - NAME on"
+  // Format 4:   "made to ACCNO - BANK NAME for accno XXXXXX on"
+  let recipient = null;
+  const recPatterns = [
+    // Format 4: "made to X for accno Y on" — capture X + accno
+    /(?:made to)\s+(.+?)\s+(?:for accno\s+[\d]+\s+)?on\s+\d/i,
+    // Format 3: "sent KES/Ksh X to RECIPIENT on/\n"
+    /(?:sent|paid)\s+(?:KES|Ksh)\s*[\d,]*\.?\d*\s+to\s+(.+?)(?:\s+on\s+\d|\.\s*on|\n)/i,
+    // Format 1/2: "sent to X on" or "paid to X. on"
+    /(?:sent|paid)\s+to\s+(.+?)(?:\.\s*on|\.?\s+on)\s+\d/i,
+  ];
+  for (const pat of recPatterns) {
+    const m = raw.match(pat);
+    if (m) { recipient = m[1].trim().replace(/\.$/, ''); break; }
+  }
+  // Normalise dash separator (phone/accno prefix)
+  if (recipient) recipient = recipient.replace(/\s*-\s*/, ' — ').trim();
+
+  // ── Date ──
+  // Handles "on 17/5/26", "on 28/08/26", "26/08/26 10:21" (date then space then time)
+  const dateM = raw.match(/on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})/i)
+             || raw.match(/(\d{1,2}\/\d{1,2}\/\d{2,4})/);
   const date = dateM ? dateM[1] : null;
-  const time = dateM ? dateM[2].trim() : null;
-  const costM = raw.match(/Transaction cost[,\s]+Ksh([\d,]+\.?\d*)/i);
+
+  // ── Time ──
+  // "at 5:49 PM" (12hr with "at"), "20:24" (24hr after date), "10:21" (24hr after date)
+  const timeM = raw.match(/at\s+([\d]{1,2}:[\d]{2}\s*[APM]{2})/i)
+             || raw.match(/\d{1,2}\/\d{2,4}\s+([\d]{1,2}:[\d]{2})\b/);
+  const time = timeM ? timeM[1].trim() : null;
+
+  // ── Transaction cost ── (optional — not present in format 4)
+  const costM = raw.match(/Transaction cost[,\s]+(?:Ksh|KES)\s*([\d,]+\.?\d*)/i);
   const transactionCost = costM ? parseFloat(costM[1].replace(/,/g,'')) : null;
-  const purpM = raw.match(/\(([^)]+)\)/);
-  const purpose = purpM ? purpM[1].trim() : null;
+
+  // ── Purpose from parentheses ──
+  // Exclude the confirmation code reference "(UHQSD2SIHW ...)" if it starts with the code
+  const purpM = raw.match(/\(([^)]+)\)/g);
+  let purpose = null;
+  if (purpM) {
+    for (const match of purpM) {
+      const inner = match.slice(1,-1).trim();
+      // Skip if it's just the reference code alone or starts with "Mpesa"
+      if (/^[A-Z0-9]{6,12}$/.test(inner)) continue;
+      // If it starts with a code followed by a space, strip the code part
+      const stripped = inner.replace(/^[A-Z0-9]{6,12}\s+/, '').trim();
+      if (stripped.length > 0) { purpose = stripped; break; }
+    }
+  }
+
   return {confirmationCode, amount, recipient, date, time, transactionCost, purpose, raw};
 }
 
 function splitMsgs(text) {
-  const parts = text.split(/(?=\b[A-Z0-9]{6,12}\s+Confirmed)/g).map(s=>s.trim()).filter(s=>s.length>10);
+  // Split on any of the four message starts
+  const parts = text
+    .split(/(?=(?:[A-Z0-9]{6,12}\s+Confirmed|Transaction confirmed\s+[A-Z0-9]{6,12}))/g)
+    .map(s=>s.trim()).filter(s=>s.length>10);
   return parts.length > 1 ? parts : [text.trim()];
 }
 
